@@ -1,0 +1,14 @@
+# Alertas de la condición B basadas en logs (ruler de Loki). Se unen a las de Prometheus por la etiqueta condicion=B.
+groups:
+  - name: condicion_B_logs
+    interval: 5s
+    rules:
+      - alert: LogsError_B
+        expr: sum by (service_name) (count_over_time({service_name=~".+"} | severity_text=~"ERROR|Error|error" [30s])) > 2
+        for: 10s
+        labels: {condicion: B, senal: logs, tipo_sugerido: error}
+        annotations: {resumen: "logs de error en {{ $labels.service_name }}"}
+      - alert: LogsConexion_B
+        expr: sum by (service_name) (count_over_time({service_name=~".+"} |= "error de conexion" [30s])) > 2
+        for: 10s
+        labels: {condicion: B, senal: logs, tipo_sugerido: dependencia}

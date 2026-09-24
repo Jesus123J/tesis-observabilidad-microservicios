@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cuentas}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cuentas}}
+  template:
+    metadata: {labels: {app: cuentas}}
+    spec:
+      containers:
+        - name: cuentas
+          image: prototipo/cuentas:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: OTEL_ENABLED, value: "1"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-opentelemetry-collector:4317"}
+          ports: [{containerPort: 8000}]
+          resources: {limits: {cpu: "1", memory: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cuentas}
+spec: {selector: {app: cuentas}, ports: [{port: 8000, targetPort: 8000}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: transferencias}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: transferencias}}
+  template:
+    metadata: {labels: {app: transferencias}}
+    spec:
+      containers:
+        - name: transferencias
+          image: prototipo/transferencias:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: OTEL_ENABLED, value: "1"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-opentelemetry-collector:4317"}
+            - {name: CUENTAS_URL, value: "http://cuentas:8000"}
+          ports: [{containerPort: 8000}]
+          resources: {limits: {cpu: "1", memory: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: transferencias}
+spec: {selector: {app: transferencias}, ports: [{port: 8000, targetPort: 8000}], type: NodePort}

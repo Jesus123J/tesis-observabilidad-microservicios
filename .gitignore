@@ -1,0 +1,6 @@
+.env
+resultados/*.csv
+resultados/*.md
+resultados/sobrecarga/
+__pycache__/
+resultados/*.log

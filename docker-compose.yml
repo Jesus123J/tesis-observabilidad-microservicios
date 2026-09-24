@@ -1,0 +1,115 @@
+# Prototipo experimental de la tesis: 2 microservicios + pila de observabilidad + generador de carga.
+# OTEL_ENABLED=1 -> configuración C1 (instrumentada).  OTEL_ENABLED=0 -> C0 (sin instrumentar, para la sobrecarga).
+services:
+  cuentas:
+    build:
+      context: ./services
+      dockerfile: cuentas/Dockerfile
+    environment:
+      OTEL_ENABLED: ${OTEL_ENABLED:-1}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    ports: ["8001:8000"]
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 512M}
+    depends_on: [otel-collector]
+
+  transferencias:
+    build:
+      context: ./services
+      dockerfile: transferencias/Dockerfile
+    environment:
+      OTEL_ENABLED: ${OTEL_ENABLED:-1}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      CUENTAS_URL: http://cuentas:8000
+    ports: ["8002:8000"]
+    deploy:
+      resources:
+        limits: {cpus: "1.0", memory: 512M}
+    depends_on: [cuentas, otel-collector]
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.145.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: ["./observability/otel-collector-config.yaml:/etc/otelcol/config.yaml:ro"]
+    ports: ["4317:4317", "4318:4318", "8889:8889"]
+    depends_on: [tempo, loki, prometheus]
+
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver        # recibe las span metrics de Tempo
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/rules:/etc/prometheus/rules:ro
+    ports: ["9090:9090"]
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes: ["./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+    ports: ["9093:9093"]
+
+  loki:
+    image: grafana/loki:3.3.2
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
+    volumes:
+      - ./observability/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - ./observability/loki/rules:/loki/rules:ro
+      - loki-datos:/loki
+    ports: ["3100:3100"]
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-datos:/var/tempo
+    ports: ["3200:3200"]
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_FEATURE_TOGGLES_ENABLE: traceqlEditor
+    volumes: ["./observability/grafana/provisioning:/etc/grafana/provisioning:ro"]
+    ports: ["3000:3000"]
+    depends_on: [prometheus, loki, tempo]
+
+  notificador:
+    build:
+      context: .
+      dockerfile: notificador/Dockerfile
+    environment:
+      URL_PROMETHEUS: http://prometheus:9090
+      URL_LOKI: http://loki:3100
+      URL_TEMPO: http://tempo:3200
+      URL_ALERTMANAGER: http://alertmanager:9093
+      URL_CUENTAS: http://cuentas:8000
+      URL_TRANSFERENCIAS: http://transferencias:8000
+      GRAFANA_URL: http://localhost:3000
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      CORREO_DESTINO: ${CORREO_DESTINO:-}
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes: ["./resultados:/notificaciones"]
+    ports: ["8080:8080"]
+    depends_on: [prometheus, loki, tempo]
+
+  k6:
+    image: grafana/k6:0.55.0
+    profiles: ["carga"]                # se lanza a demanda: docker compose --profile carga run --rm k6 run /scripts/carga.js
+    volumes: ["./load:/scripts:ro", "./resultados:/resultados"]
+    environment:
+      URL_TRANSFERENCIAS: http://transferencias:8000
+    depends_on: [transferencias]
+
+volumes:
+  loki-datos: {}
+  tempo-datos: {}
