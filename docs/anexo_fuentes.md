@@ -92,8 +92,8 @@ revisión sistemática. Diciembre solo cubre hasta la fecha de búsqueda.
    Responder siempre «cuentas» acertaría el 100 % sin mirar la telemetría, el mismo problema que Buljić describe en
    RCAEval. Se recomienda añadir fallas cuyo responsable sea `transferencias`, o declarar la limitación e informar ese
    acierto base junto a PL.
-2. **A@3 no informa con dos servicios.** El ranking tiene como máximo dos posiciones, así que A@3 equivale a A@2.
-   Conviene interpretar solo A@1.
+2. **A@3 equivale a A@2.** Con dos servicios el ranking tiene como máximo dos posiciones. No mide orden fino, sino si el
+   responsable llegó a aparecer: en los [resultados](investigacion/07_resultados.md), 50,0 % en A y 100,0 % en B.
 3. **H4 debe leerse con cautela.** El prototipo muestrea el 100 % de las trazas. Gleaner y RADAR indican que el muestreo
    cambia tanto el costo como la información disponible; el resultado valdrá solo para esa configuración.
 4. **Publicar los resultados por corrida.** `.gitignore` excluye `resultados/*.csv`; al terminar el experimento conviene

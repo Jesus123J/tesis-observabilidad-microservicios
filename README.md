@@ -17,6 +17,7 @@ prototipo-observabilidad/
 ├── scripts/                  levantar.sh, carga.sh, sobrecarga.sh
 ├── k8s/                      manifiestos para Minikube (opcional; la pila corre primero en Docker Compose)
 ├── docs/mapeo_tesis.md       correspondencia indicador → código
+├── docs/investigacion/      texto de la investigación por temas, con resultados y fechas
 ├── docs/anexo_fuentes.md     fuentes de investigación de abril a diciembre de 2026 (referencias.bib)
 └── resultados/               plan.csv, resultados.csv, informe_analisis.md, sobrecarga/
 ```
